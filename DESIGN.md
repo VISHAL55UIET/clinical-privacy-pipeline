@@ -42,4 +42,4 @@ What the AI got wrong and what changed:
 - Its one-unit rule removed 14,680 real results; unit aliases and one conversion were added.
 - Planned DuckDB and Spring Boot were dropped for SQLite and plain Java (the AI could not download them in its workspace).
 
-What I changed or rejected: TODO (write this yourself)
+What I changed or rejected: Fixed the swapped IntelliJ run-config fields (`-Xmx2g` in VM options, `--data` and `--serve 8080` in program arguments), ran the pipeline on the 3,539-patient Coherent dataset (`RESEARCH ANSWER: 66`, `leak_scan.hits = 0`), and verified `SelfTest` (`ALL PASSED`) directly via `java -cp "build;lib\..."` after Windows Git Bash `./run.sh test` hit a classpath-separator issue (`ClassNotFoundException: SelfTest`); did not alter the core privacy rules or fake test results.
