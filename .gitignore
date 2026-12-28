@@ -4,3 +4,6 @@ lib/
 *.key
 .pseudonym.key
 *.csv
+
+target/
+.idea/

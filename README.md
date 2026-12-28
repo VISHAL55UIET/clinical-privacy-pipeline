@@ -3,7 +3,9 @@
 Turns four raw clinical CSV files into one de-identified SQLite store with a count-only query API.
 Needs Java 21+ and, on the first run, internet to fetch two jars.
 
-## Run (one command; Git Bash on Windows)
+## Run (one command)
+
+On Windows PowerShell or cmd use `.\run.bat` in place of `./run.sh`.
 
     ./run.sh <data-folder>               # ingest, clean, de-identify, report, answer
     ./run.sh <data-folder> --serve 8080  # also start the count API on localhost
