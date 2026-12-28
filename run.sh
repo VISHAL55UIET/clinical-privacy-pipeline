@@ -2,6 +2,8 @@
 # ./run.sh <data-folder> [--serve 8080]     |     ./run.sh test
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+# Java on Windows needs C:/... paths, not Git Bash /c/... paths
+case "$(uname -s)" in MINGW*|MSYS*) here="$(cygpath -m "$here")";; esac
 lib="$here/lib"; mkdir -p "$lib" "$here/build"
 base=https://repo1.maven.org/maven2
 for a in org/xerial/sqlite-jdbc/3.46.1.3/sqlite-jdbc-3.46.1.3.jar org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar; do

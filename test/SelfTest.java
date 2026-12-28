@@ -60,6 +60,8 @@ public class SelfTest {
                 check("differencing refused", QueryService.REFUSED, api.count(Map.of("lab", "4548-4", "op", "lt", "value", "6.5")));
             }
         }
+        check("IU/L is U/L", "U/L", Rules.canonical("1742-6", 20, "[iU]/L").unit());
+        check("globulin g/dL to g/L", 25.0, Rules.canonical("10834-0", 2.5, "g/dL").value());
         check("metformin generic name", "metformin", Rules.genericDrug("metFORMIN hydrochloride 500 MG Oral Tablet [Brand]"));
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);
