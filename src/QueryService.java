@@ -1,7 +1,6 @@
 import java.sql.*;
 import java.util.*;
 
-/** Count-only queries with a minimum cell size and a differencing guard. */
 final class QueryService {
     static final int MIN = 10;
     static final String REFUSED = "refused";
@@ -10,7 +9,6 @@ final class QueryService {
 
     QueryService(Connection db) { this.db = db; }
 
-    /** Filters are ANDed. Keys: diagnosis, drug, lab (with op gt|lt and value). */
     synchronized String count(Map<String, String> q) throws SQLException {
         if (q.isEmpty() || !Set.of("diagnosis", "drug", "lab", "op", "value").containsAll(q.keySet()))
             throw new IllegalArgumentException("use diagnosis, drug, or lab with op and value");
@@ -32,7 +30,6 @@ final class QueryService {
         return guard(cohort(String.join(" INTERSECT ", parts), args));
     }
 
-    /** The hackathon research question. */
     synchronized String research() throws SQLException {
         return guard(cohort("""
             WITH first AS (SELECT pid, MIN(start) AS day, age_at_start AS age FROM medication
@@ -69,7 +66,6 @@ final class QueryService {
         return String.valueOf(now.size());
     }
 
-    /** The reason goes to the operator's console only; the caller always gets the same refusal. */
     private static String refuse(String reason) {
         System.out.println("REFUSED: " + reason);
         return REFUSED;

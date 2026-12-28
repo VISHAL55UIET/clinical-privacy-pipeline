@@ -3,7 +3,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
-/** Streaming CSV reader (quoted fields, embedded commas and newlines). Columns are found by name. */
 final class Csv implements Closeable {
     private final PushbackReader in;
     private final Map<String, Integer> header = new HashMap<>();

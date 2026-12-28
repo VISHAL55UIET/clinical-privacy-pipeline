@@ -1,7 +1,5 @@
 import java.sql.*;
 import java.util.*;
-
-/** Demo helper: finds two queries that are each safe alone but together would isolate under 10 people. */
 public class FindAttack {
     public static void main(String[] args) throws Exception {
         String[][] labs = {{"39156-5", "15", "0.5"}, {"4548-4", "3", "0.1"}, {"8480-6", "90", "1"}};
@@ -26,7 +24,6 @@ public class FindAttack {
         }
     }
 
-    /** Same starting history as the running server. */
     private static QueryService fresh(Connection db) throws SQLException {
         QueryService q = new QueryService(db);
         q.research();

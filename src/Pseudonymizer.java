@@ -6,7 +6,6 @@ import java.util.HexFormat;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/** Keyed (HMAC) tokens: stable across runs with the same key, not reversible without it. */
 final class Pseudonymizer {
     private final Mac mac;
 
@@ -27,7 +26,6 @@ final class Pseudonymizer {
         return prefix + "-" + HexFormat.of().formatHex(hash(prefix + ":" + value), 0, 12);
     }
 
-    /** Per-patient date offset in [-365, -1] or [1, 365] days. */
     int shiftDays(String patientId) {
         byte[] h = hash("shift:" + patientId);
         int n = (((h[0] & 0xff) << 8) | (h[1] & 0xff)) % 730 - 365;

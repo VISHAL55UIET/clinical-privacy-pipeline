@@ -2,7 +2,6 @@ import java.nio.file.*;
 import java.sql.*;
 import java.util.*;
 
-/** Builds a small synthetic folder with deliberately bad rows and checks each response. */
 public class SelfTest {
     static int failures = 0;
 
@@ -21,7 +20,6 @@ public class SelfTest {
         for (int i = 0; i < 30; i++) {
             p.append("raw-id-" + i + ",1970-03-01,999-00-" + (1000 + i) + ",Zed" + i + ",Qux" + i + ",\"" + i + " Main St, Apt 1\",Town,000,F\n");
         }
-        // patients 30-39 have no events, so the complement of the answer is not a small group
         for (int i = 30; i < 40; i++)
             p.append("raw-id-" + i + ",1980-01-01,999-11-" + (1000 + i) + ",Zed" + i + ",Qux" + i + ",x" + i + " Road,Town,000,M\n");
         for (int i = 0; i < 30; i++) {
@@ -30,12 +28,12 @@ public class SelfTest {
             // patients 0-19 are tested on a later day; 20-29 only on the same day
             o.append((i < 20 ? "2010-05-06" : "2010-05-05") + "T01:00:00Z,raw-id-" + i + ",4548-4," + (i < 5 ? 9.0 : 6.0) + ",%\n");
         }
-        o.append("2011-01-01,raw-id-25,4548-4,53,mmol/mol\n");   // other unit: converted (about 7.0 %)
-        o.append("2011-01-01,raw-id-26,4548-4,140,mg/dL\n");     // wrong unit
-        o.append("2011-02-30,raw-id-27,4548-4,8,%\n");           // impossible date
-        o.append("2011-01-01,nobody,4548-4,8,%\n");              // unknown patient
-        o.append("2011-01-01,raw-id-28,4548-4,,%\n");            // blank value
-        o.append("2010-05-06T01:00:00Z,raw-id-0,4548-4,9.0,%\n"); // repeated row
+        o.append("2011-01-01,raw-id-25,4548-4,53,mmol/mol\n");
+        o.append("2011-01-01,raw-id-26,4548-4,140,mg/dL\n");
+        o.append("2011-02-30,raw-id-27,4548-4,8,%\n");
+        o.append("2011-01-01,nobody,4548-4,8,%\n");
+        o.append("2011-01-01,raw-id-28,4548-4,,%\n");
+        o.append("2010-05-06T01:00:00Z,raw-id-0,4548-4,9.0,%\n");
         Files.writeString(dir.resolve("patients.csv"), p);
         Files.writeString(dir.resolve("conditions.csv"), c);
         Files.writeString(dir.resolve("medications.csv"), m);
