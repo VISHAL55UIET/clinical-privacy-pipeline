@@ -1,45 +1,42 @@
-# Design note
+# Mini Clinical Data Platform: Design Note
 
-**Answer to the research question: 66** (pipeline and a separate raw-CSV check agree).
+**Research answer: 66 patients.** The pipeline and a second computation on the raw CSVs agree.
 
 ## Design
-CSV -> rules -> pseudonymize and date-shift -> SQLite -> count API. Plain Java 21 and SQLite, to stay small and explainable.
-Only listed fields are kept; names, address and ID numbers become keyed HMAC tokens. Each patient's dates move by one offset.
-Age at each medication start is computed from true dates first, because leap days can flip an "18 or over" case after shifting (ages capped at 90).
+`4 CSVs -> validate and normalize -> de-identify -> SQLite -> count-only API` (Java 21, one command, small enough to explain line by line).
 
-## Cleaning rules (rows affected on the given data)
-| Rule | Rows |
+- **Allow-list, not block-list:** only needed fields are stored. Names, address and ID numbers become keyed HMAC tokens, stable across runs.
+- **Date shifting:** one offset per patient across all files. Age at medication start is computed from true dates first (leap days can flip the "18 or over" boundary), capped at 90.
+- **Fail closed:** every input row must reconcile as loaded, rejected or removed, and a leak scan aborts the run and deletes the store on any hit.
+
+## Cleaning rules (rows affected)
+| Rule and reason | Rows |
 |---|---|
 | Exact duplicate observations removed | 1,249 |
-| Non-numeric observation values not retained (free text can identify people) | 108,308 |
-| Stop before start: stop cleared, row kept (medications) | 70 |
-| Blank stop kept as ongoing (conditions / medications) | 22,007 / 11,819 |
-| eGFR "mL/min" relabelled "mL/min/{1.73_m2}" | 14,640 |
-| "[iU]/L" to "U/L" (ALT, AST, ALP); globulin g/dL to g/L | 30; 10 |
+| Non-numeric observation values rejected (free text can identify people) | 108,308 |
+| Medication stop before start: stop cleared, valid start kept | 70 |
+| Blank stop means ongoing (conditions / medications) | 22,007 / 11,819 |
+| eGFR unit "mL/min" relabelled "mL/min/{1.73_m2}" | 14,640 |
+| "[iU]/L" to "U/L"; globulin g/dL converted to g/L | 30; 10 |
 
-Input = loaded + rejected + removed is enforced for every file.
+## Added feature: differencing guard
+Two safe counts can be subtracted to expose one person. The API therefore refuses a count under 10, a count leaving fewer than 10 others, and a group differing from any earlier answered group by 1 to 9 patients. The idea is the classic differencing attack on statistical databases.
 
-## Several queries that reveal one person
-The API refuses a count under 10, a count that leaves fewer than 10 others, and a count whose group differs from any
-earlier answered group by 1 to 9 people. This is implemented (my added feature; it follows the classic "differencing attack" on statistical databases).
-A real deployment would also need a stored, per-user query history, login, query limits and added noise (differential privacy).
+## Limits
+- The guard is pairwise: three or more combined queries can still leak. History is in memory, shared by all callers and lost on restart. A refusal itself reveals a little.
+- Shifted dates, gender and clinical history could still allow linkage: this is pseudonymized, not anonymous, data. The key must be protected.
+- The eGFR relabelling is my assumption. Drug names come from text rules, not RxNorm. Only exact duplicates are detected.
+- The second computation shares the CSV reader and AI authorship, so it is not fully independent.
 
-## Limits and what was left out
-- The guard compares pairs only; three or more queries combined can still leak. History is lost on restart.
-- The eGFR relabelling is an assumption, not confirmed by the data source.
-- Drug names come from text rules, not an RxNorm lookup.
-- Only exact duplicates are detected. A conflicting patient ID keeps the first row.
-- The leak scan checks selected output columns; it is a safety net, not a proof.
-- `Verify.java` shares the CSV reader and was written with the same AI help, so it is not fully independent.
-- Left out: web UI, authentication, noise, incremental loads.
+**Left out, and why (24-hour scope):** login, rate limits, persistent audit log, differential privacy (needed for a real deployment); web UI and incremental loads (not asked).
 
 ## AI log
-Used Claude to choose the problem, design the pipeline, write the code, tests and this note. I ran it on the real data.
+**Used for:** choosing the problem, design, code, tests and this note (Claude). I ran the tests, the real data and API queries on my machine.
 
-What the AI got wrong and what changed:
-- Its first test data made a correct refusal look like a failure; the data was fixed.
-- It rejected 70 medication rows only because of a bad stop date; now only the stop is cleared.
-- Its one-unit rule removed 14,680 real results; unit aliases and one conversion were added.
-- Planned DuckDB and Spring Boot were dropped for SQLite and plain Java (the AI could not download them in its workspace).
+**What it got wrong, and the fix:**
+- Rejected 70 medication rows over a bad stop date alone: now only the stop is cleared.
+- Its one-unit rule removed 14,680 real results: unit aliases and one conversion added.
+- `drug=` queries missed combination products: now matched by ingredient.
+- Its first test data made a correct refusal look like a bug: data fixed.
 
-What I changed or rejected: Fixed the swapped IntelliJ run-config fields (`-Xmx2g` in VM options, `--data` and `--serve 8080` in program arguments), ran the pipeline on the 3,539-patient Coherent dataset (`RESEARCH ANSWER: 66`, `leak_scan.hits = 0`), and verified `SelfTest` (`ALL PASSED`) directly via `java -cp "build;lib\..."` after Windows Git Bash `./run.sh test` hit a classpath-separator issue (`ClassNotFoundException: SelfTest`); did not alter the core privacy rules or fake test results.
+**Changed or rejected:** planned DuckDB and Spring Boot were dropped for SQLite and plain Java; I asked for a PowerShell runner (`run.bat`) when the Git Bash steps did not work for me.
