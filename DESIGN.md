@@ -1,42 +1,44 @@
-# Mini Clinical Data Platform: Design Note
+# Mini Clinical Data Platform — Architecture & Design Note
 
-**Research answer: 66 patients.** The pipeline and a second computation on the raw CSVs agree.
+**Research answer:** **66 patients** (patients aged 18+ at first metformin start, with type 2 diabetes / SNOMED `44054006`, and at least one HbA1c / LOINC `4548-4` > 5.7% on a later calendar day). Reconciles identically against a second pass over the raw CSVs.
 
-## Design
-`4 CSVs -> validate and normalize -> de-identify -> SQLite -> count-only API` (Java 21, one command, small enough to explain line by line).
+## System Architecture
+`4 CSVs -> schema & domain validation -> normalization -> keyed HMAC pseudonymization + date shifting -> SQLite -> count-only query API`
 
-- **Allow-list, not block-list:** only needed fields are stored. Names, address and ID numbers become keyed HMAC tokens, stable across runs.
-- **Date shifting:** one offset per patient across all files. Age at medication start is computed from true dates first (leap days can flip the "18 or over" boundary), capped at 90.
-- **Fail closed:** every input row must reconcile as loaded, rejected or removed, and a leak scan aborts the run and deletes the store on any hit.
+Implemented as a single-command Java pipeline (`run.sh` / `run.bat`) with no hardcoded patient IDs or answers, keeping the codebase small enough for a 15-minute live walkthrough.
 
-## Cleaning rules (rows affected)
-| Rule and reason | Rows |
+- **Allow-list ingestion:** Only explicitly permitted columns are persisted; names, addresses, and identifiers are replaced with deterministic, keyed HMAC tokens stable across runs.
+- **Order-preserving de-identification:** Each patient receives a single date-shift offset across all four files. Eligibility age at first metformin start is evaluated on true calendar dates first (preventing leap-day boundary flips across shifts), then capped at 90.
+- **Fail-closed guarantees:** Every file must reconcile strictly (`input = loaded + rejected + removed`). A post-load leak scan aborts the run and purges the database on any identifier hit.
+
+## Normalization & Cleaning Accounting
+| Rule and rationale | Affected rows |
 |---|---|
-| Exact duplicate observations removed | 1,249 |
-| Non-numeric observation values rejected (free text can identify people) | 108,308 |
-| Medication stop before start: stop cleared, valid start kept | 70 |
-| Blank stop means ongoing (conditions / medications) | 22,007 / 11,819 |
-| eGFR unit "mL/min" relabelled "mL/min/{1.73_m2}" | 14,640 |
-| "[iU]/L" to "U/L"; globulin g/dL converted to g/L | 30; 10 |
+| Exact duplicate observations deduplicated | 1,249 |
+| Non-numeric observation values dropped (prevents free-text PII leakage) | 108,308 |
+| Medication stop before start: stop cleared, valid start preserved | 70 |
+| Blank stop retained as ongoing (conditions / medications) | 22,007 / 11,819 |
+| eGFR `mL/min` relabelled `mL/min/{1.73_m2}` | 14,640 |
+| `[iU]/L` -> `U/L`; globulin `g/dL` -> `g/L` conversion | 30; 10 |
 
-## Added feature: differencing guard
-Two safe counts can be subtracted to expose one person. The API therefore refuses a count under 10, a count leaving fewer than 10 others, and a group differing from any earlier answered group by 1 to 9 patients. The idea is the classic differencing attack on statistical databases.
+## Differencing-Attack Guard (Added Control)
+Pairwise differencing over aggregate counts can isolate an individual even when each query satisfies $k$-anonymity. The API enforces three refusals:
+1. Direct count `< 10`
+2. Complement count leaving `< 10` remaining patients
+3. Any candidate cohort differing from a previously answered cohort by `1–9` patients
 
-## Limits
-- The guard is pairwise: three or more combined queries can still leak. History is in memory, shared by all callers and lost on restart. A refusal itself reveals a little.
-- Shifted dates, gender and clinical history could still allow linkage: this is pseudonymized, not anonymous, data. The key must be protected.
-- The eGFR relabelling is my assumption. Drug names come from text rules, not RxNorm. Only exact duplicates are detected.
-- The second computation shares the CSV reader and AI authorship, so it is not fully independent.
+## Limitations & Production Gaps
+- **Attack surface:** Guard is pairwise only (multi-query intersection/subset attacks remain possible); history is in-memory, global across callers, and reset on restart; refusal signals carry minor side-channel leakage.
+- **Privacy boundary:** Pseudonymized, not anonymized—quasi-identifiers (shifted dates, sex, longitudinal clinical trajectories) still permit linkage, so HMAC key custody is critical.
+- **Domain assumptions:** eGFR unit relabelling is an explicit assumption rather than a verified ontology mapping; drug matching relies on text/ingredient rules rather than full RxNorm normalization; deduplication is exact-match only.
+- **Verification independence:** The second computation shares CSV parsing logic and AI-assisted authorship with the primary pipeline.
+- **Scoped out (24-hour build):** Authentication/RBAC, per-user rate limiting, durable audit logs, and differential privacy noise (required for production); web UI and incremental ingestion (out of scope).
 
-**Left out, and why (24-hour scope):** login, rate limits, persistent audit log, differential privacy (needed for a real deployment); web UI and incremental loads (not asked).
-
-## AI log
-**Used for:** choosing the problem, design, code, tests and this note (Claude). I ran the tests, the real data and API queries on my machine.
-
-**What it got wrong, and the fix:**
-- Rejected 70 medication rows over a bad stop date alone: now only the stop is cleared.
-- Its one-unit rule removed 14,680 real results: unit aliases and one conversion added.
-- `drug=` queries missed combination products: now matched by ingredient.
-- Its first test data made a correct refusal look like a bug: data fixed.
-
-**Changed or rejected:** planned DuckDB and Spring Boot were dropped for SQLite and plain Java; I asked for a PowerShell runner (`run.bat`) when the Git Bash steps did not work for me.
+## AI Attribution & Overrides
+- **Used for:** Problem scoping, architecture drafting, implementation, test scaffolding, and initial note (Claude). Local execution, verification runs, and API checks were performed directly.
+- **AI errors corrected:**
+  - Rejected 70 medication rows solely for invalid stop dates -> changed to clear `stop` and retain valid records.
+  - Over-strict single-unit filtering dropped 14,680 valid labs -> added unit aliases and conversion handling.
+  - `drug=` queries missed combination regimens -> switched to ingredient-level matching.
+  - Initial synthetic fixtures inverted a valid refusal -> corrected test expectations/fixtures.
+- **Human rejections & adaptations:** Dropped planned DuckDB/Spring Boot dependencies in favor of plain Java and SQLite for portability and zero-friction execution; added a Windows PowerShell runner (`run.bat`) and verified the `SelfTest` / dataset run flow after Git Bash classpath-separator friction.
