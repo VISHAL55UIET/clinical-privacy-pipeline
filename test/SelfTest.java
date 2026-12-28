@@ -54,6 +54,8 @@ public class SelfTest {
                 check("blank value rejected", 1, r.get("observations.rejected.blank_value"));
                 check("duplicate removed", 1, r.get("observations.removed.exact_duplicate"));
                 QueryService api = new QueryService(db);
+                try (Statement s = db.createStatement()) { s.execute("UPDATE medication SET drug = 'glipizide / metformin'"); }
+                check("combination drug found by ingredient", "30", new QueryService(db).count(Map.of("drug", "metformin")));
                 check("small group refused", QueryService.REFUSED, api.count(Map.of("lab", "4548-4", "op", "gt", "value", "8")));
                 check("broad query allowed", "30", api.count(Map.of("diagnosis", "44054006")));
                 // 25 is large enough alone, but 30 - 25 would reveal 5 people

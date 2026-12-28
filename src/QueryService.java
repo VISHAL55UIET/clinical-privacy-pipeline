@@ -17,7 +17,8 @@ final class QueryService {
         List<String> parts = new ArrayList<>();
         List<Object> args = new ArrayList<>();
         if (q.containsKey("diagnosis")) { parts.add("SELECT pid FROM condition_ WHERE code = ?"); args.add(q.get("diagnosis")); }
-        if (q.containsKey("drug")) { parts.add("SELECT pid FROM medication WHERE drug = ?"); args.add(q.get("drug").toLowerCase(Locale.ROOT)); }
+        if (q.containsKey("drug")) { // combination products are stored as "a / b", so match any one ingredient
+            parts.add("SELECT pid FROM medication WHERE ' / ' || drug || ' / ' LIKE '% / ' || ? || ' / %'"); args.add(q.get("drug").toLowerCase(Locale.ROOT)); }
         if (q.containsKey("lab")) {
             String op = switch (q.getOrDefault("op", "")) {
                 case "gt" -> ">"; case "lt" -> "<";
